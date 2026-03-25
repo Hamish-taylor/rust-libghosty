@@ -1,0 +1,75 @@
+name: Docs
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build crate docs
+        env:
+          GHOSTTY_DOCS_ONLY: "1"
+        run: cargo doc -p ghostty-sys -p ghostty --no-deps
+
+      - name: Write docs index
+        run: |
+          cat > target/doc/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>rust-libghosty docs</title>
+            <style>
+              body {
+                margin: 40px;
+                font-family: ui-sans-serif, system-ui, sans-serif;
+                background: #0b0f14;
+                color: #e1e8ee;
+              }
+              a { color: #81e1a1; }
+              li { margin: 12px 0; }
+            </style>
+          </head>
+          <body>
+            <h1>rust-libghosty docs</h1>
+            <ul>
+              <li><a href="./ghostty/">ghostty</a> - safe Rust wrapper</li>
+              <li><a href="./ghostty_sys/">ghostty-sys</a> - raw FFI bindings</li>
+            </ul>
+          </body>
+          </html>
+          EOF
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/doc
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -7,9 +7,19 @@ fn main() {
     println!("cargo:rerun-if-changed=wrapper.h");
     println!("cargo:rerun-if-env-changed=GHOSTTY_ZIG");
     println!("cargo:rerun-if-env-changed=ZIG");
+    println!("cargo:rerun-if-env-changed=GHOSTTY_DOCS_ONLY");
 
     let manifest_dir =
         PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("missing CARGO_MANIFEST_DIR"));
+    let out_dir = PathBuf::from(env::var("OUT_DIR").expect("missing OUT_DIR"));
+    let docs_bindings = manifest_dir.join("bindings/bindings-docs.rs");
+    println!("cargo:rerun-if-changed={}", docs_bindings.display());
+    if env::var_os("GHOSTTY_DOCS_ONLY").is_some() {
+        fs::copy(&docs_bindings, out_dir.join("bindings.rs"))
+            .expect("failed to copy docs bindings");
+        return;
+    }
+
     let workspace_root = manifest_dir
         .parent()
         .and_then(Path::parent)
@@ -45,7 +55,6 @@ fn main() {
         .or_else(|| env::var("ZIG").ok().filter(|value| !value.is_empty()))
         .unwrap_or_else(|| "zig".to_owned());
 
-    let out_dir = PathBuf::from(env::var("OUT_DIR").expect("missing OUT_DIR"));
     let install_dir = out_dir.join("ghostty-install");
     let local_cache_dir = out_dir.join("zig-local-cache");
     let global_cache_dir = out_dir.join("zig-global-cache");
